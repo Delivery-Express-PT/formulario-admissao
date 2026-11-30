@@ -415,7 +415,7 @@ async function buildPdf(){
       pg.drawText(cap,{x:f.x+(f.w-F.widthOfTextAtSize(cap,cs))/2,y:f.y-7,size:cs,font:F,color:gray});
     } else { const s=fit(sig,f.w,f.h);
       pg.drawImage(sig,{x:f.x+(f.w-s.w)/2,y:f.base-4,width:s.w,height:s.h});
-      const cap=safe(`${d.assinante.nome} · assinado eletronicamente em ${fmtDH(quando)}`);
+      const cap=safe(`${(emp&&(d.assinante.registo||c.empresaNome))||d.assinante.nome} · assinado eletronicamente em ${fmtDH(quando)}`);
       const cs=Math.min(6.5,6.5*(f.w+60)/F.widthOfTextAtSize(cap,6.5));
       pg.drawText(cap,{x:f.x,y:f.base-11,size:cs,font:F,color:gray}); } }
 
