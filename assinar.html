@@ -211,8 +211,10 @@ function stateScreen(kind,title,text,extra=''){
 }
 
 /* ---------- arranque ---------- */
+/* contactos para quem não consegue abrir o contrato */
+const AJUDA=`<div class="row" style="margin-top:18px;flex-wrap:wrap;justify-content:center;gap:10px"><a class="btn pri" href="mailto:logistics@deliveryexpress.pt?subject=${encodeURIComponent('Não consigo abrir o meu contrato')}&body=${encodeURIComponent('Olá, o link do meu contrato diz que já não está ativo. O meu nome é: ')}">Enviar e-mail à Delivery Express</a><a class="btn" href="tel:+351219244491">Ligar +351 219 244 491</a></div>`;
 async function start(){
-  if(!/^[a-f0-9]{40,}$/i.test(S.t)) return stateScreen('bad','Link inválido ou em falta','Abra o contrato através do botão no e-mail que recebeu. Se o problema continuar, fale com a Delivery Express.');
+  if(!/^[a-f0-9]{40,}$/i.test(S.t)) return stateScreen('warn','Link incompleto','Abra o contrato através do botão no e-mail que recebeu da Delivery Express (logistics@deliveryexpress.pt). Se o problema continuar, fale connosco.',AJUDA);
   let j;
   try{
     const t0=Date.now();
@@ -226,11 +228,11 @@ async function start(){
       concluido:['good','Contrato já assinado',`O contrato${who} já foi assinado por todas as partes. A versão final foi enviada por e-mail.`],
       ja_assinado:['good','Já assinou este contrato',`A sua assinatura ficou registada. O contrato${who} seguiu para o colaborador.`],
       indisponivel:['warn','Ainda não é a sua vez',`O contrato ainda está à espera da assinatura da empresa. Vai receber um e-mail quando estiver pronto.`],
-      expirado:['warn','Este link expirou','Por segurança, os links de assinatura são válidos durante 7 dias. Peça um novo link à Delivery Express.'],
+      expirado:['warn','Este link já não está ativo','Peça um novo link à Delivery Express. O novo link não tem data limite.',AJUDA],
       cancelado:['bad','Contrato cancelado','Este contrato foi cancelado pela Delivery Express e já não pode ser assinado.'],
       recusado:['bad','Contrato recusado','Este contrato foi recusado e já não pode ser assinado.'],
-      invalido:['bad','Link inválido','Este link não corresponde a nenhum contrato ativo. Confirme que abriu o e-mail mais recente.']
-    }[j.codigo]||['bad','Não foi possível abrir o contrato',esc(j.erro||'Tente de novo dentro de alguns minutos.')];
+      invalido:['warn','Este link já não está ativo',`<span style="display:block;margin-bottom:10px">Se recebeu um e-mail mais recente da Delivery Express (logistics@deliveryexpress.pt), use o botão desse e-mail.</span><span style="display:block">Se o seu contrato ainda está à espera da assinatura da empresa, vai receber o link por e-mail assim que a empresa assinar. Veja também a pasta de spam.</span>`,AJUDA]
+    }[j.codigo]||['bad','Não foi possível abrir o contrato',esc(j.erro||'Tente de novo dentro de alguns minutos.'),AJUDA];
     if(j.codigo==='concluido'||j.codigo==='ja_assinado') setStep(4);
     return stateScreen(...M);
   }
