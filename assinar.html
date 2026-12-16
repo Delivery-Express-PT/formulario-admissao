@@ -163,6 +163,15 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .over p{color:#b8c6da;margin:6px 0 0}
 .audit{margin-top:14px;font-size:12.5px;color:var(--faint);text-align:center}
 .audit code{font-family:var(--f-m);font-size:11px;word-break:break-all}
+.howto:has(div:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:760px){.howto:has(div:nth-child(4)){grid-template-columns:1fr 1fr}}
+.bk{display:grid;gap:14px;margin:4px 0 6px;text-align:left}
+.bk label{display:block;font-size:13px;font-weight:700;margin-bottom:5px}
+.bk input,.bk select{width:100%;box-sizing:border-box;min-height:48px;padding:10px 13px;border:1.5px solid var(--line-2);border-radius:11px;font:inherit;font-size:16px;background:var(--surface-2);color:inherit}
+.bk input:focus,.bk select:focus{outline:3px solid rgba(48,127,226,.22);border-color:var(--accent-2)}
+.bk .bad{border-color:var(--crit)}.bk .good{border-color:var(--ok)}
+.bk small{display:block;font-size:12.5px;line-height:1.4;margin-top:5px;min-height:17px}.bk small.e{color:var(--crit);font-weight:600}.bk small.g{color:var(--ok);font-weight:700}
+.mdl-box:has(.bk){max-height:92dvh;overflow:auto}
+.bk-ok{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:4px 0;font:inherit;font-size:13px;font-weight:700;color:var(--accent-2);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -202,6 +211,8 @@ const fmtD=ms=>{ const p=LX(ms,{day:'2-digit',month:'2-digit',year:'numeric'}); 
 /* ---------- estado ---------- */
 const S={ t:new URLSearchParams(location.search).get('t')||'', data:null, bytes:null, offset:0, pdf:null, pages:[], fields:[], rub:null, sig:null, accepted:false };
 const now=()=>Date.now()+S.offset;
+const pedeBanco=()=>!!(S.data&&S.data.pedirBanco);
+function stepsBanco(){ if(pedeBanco()&&$$('#steps li').length===3) $('#steps').innerHTML=['Ler e rubricar','Assinar','IBAN','Concluído'].map((t,i)=>`<li class="${i?'':'cur'}"><b>${i+1}</b><span class="st-t">${t}</span></li>`).join(''); }
 function setStep(n){ $$('#steps li').forEach((li,i)=>{ li.className=i<n-1?'pass':i===n-1?'cur':''; }); }
 
 function stateScreen(kind,title,text,extra=''){
@@ -233,10 +244,10 @@ async function start(){
       recusado:['bad','Contrato recusado','Este contrato foi recusado e já não pode ser assinado.'],
       invalido:['warn','Este link já não está ativo',`<span style="display:block;margin-bottom:10px">Se recebeu um e-mail mais recente da Delivery Express (logistics@deliveryexpress.pt), use o botão desse e-mail.</span><span style="display:block">Se o seu contrato ainda está à espera da assinatura da empresa, vai receber o link por e-mail assim que a empresa assinar. Veja também a pasta de spam.</span>`,AJUDA]
     }[j.codigo]||['bad','Não foi possível abrir o contrato',esc(j.erro||'Tente de novo dentro de alguns minutos.'),AJUDA];
-    if(j.codigo==='concluido'||j.codigo==='ja_assinado') setStep(4);
+    if(j.codigo==='concluido'||j.codigo==='ja_assinado') setStep(9);
     return stateScreen(...M);
   }
-  S.data=j; S.abertoEm=j.agora||Date.now();
+  S.data=j; stepsBanco(); S.abertoEm=j.agora||Date.now();
   try{
     await Promise.all([loadScript(LIBS.pdfjs),loadScript(LIBS.pdflib)]);
     pdfjsLib.GlobalWorkerOptions.workerSrc=LIBS.worker[0];
@@ -291,8 +302,8 @@ function renderMain(){
   $('#main').innerHTML=`<section class="card intro"><div class="av">${esc(ini)}</div>
       <div><h1>Olá ${esc(prim)}, tem um contrato para assinar</h1>
       <p>${emp?`${esc(c.modeloNome)} de <b>${esc(c.colaborador)}</b>. Depois da sua assinatura, o contrato segue automaticamente para o colaborador.`:`${esc(c.modeloNome)} com a ${esc(c.outorgante)} (Delivery Express). A empresa já assinou: falta apenas a sua assinatura.`}</p></div>
-      <div class="meta"><span class="chip">Assina como <b>${esc(S.papelNome)}</b></span><span class="chip">${S.pdf.numPages} páginas</span><span class="chip">${ico('clock')}Válido até <b>${fmtD(new Date(d.expiraEm).getTime())}</b></span></div>
-      <div class="howto"><div><b>1. Leia</b>Percorra o contrato até ao fim.</div><div><b>2. Rubrique</b>${nRub} campo${nRub===1?'':'s'} amarelo${nRub===1?'':'s'} no topo das páginas.</div><div><b>3. Assine</b>No campo de assinatura e confirme.</div></div></section>
+      <div class="meta"><span class="chip">Assina como <b>${esc(S.papelNome)}</b></span><span class="chip">${S.pdf.numPages} páginas</span>${d.expiraEm&&new Date(d.expiraEm)-now()<864e5*300?`<span class="chip">${ico('clock')}Válido até <b>${fmtD(new Date(d.expiraEm).getTime())}</b></span>`:''}</div>
+      <div class="howto"><div><b>1. Leia</b>Percorra o contrato até ao fim.</div><div><b>2. Rubrique</b>${nRub} campo${nRub===1?'':'s'} amarelo${nRub===1?'':'s'} no topo das páginas.</div><div><b>3. Assine</b>No campo de assinatura e confirme.</div>${pedeBanco()?'<div><b>4. Indique o IBAN</b>Conta portuguesa, para receber o salário.</div>':''}</div></section>
     <div class="doc" id="doc">${Array.from({length:S.pdf.numPages},(_,i)=>`<div class="pg" data-p="${i+1}" style="max-width:${Math.round(S.sizes[i][0]*1.45)}px"><div class="sk"></div><span class="pgn">Página ${i+1} de ${S.pdf.numPages}</span></div>`).join('')}</div>
     <div class="below"><span class="audit">Referência ${esc(c.id)} · Impressão digital do documento original (SHA-256):<br><code>${esc(c.hashOriginal||'')}</code></span><button class="lnk" id="refuse">Não concordo com o contrato</button></div>`;
   renderPages(); renderFields(); renderBar();
@@ -331,7 +342,7 @@ function onField(i){
     openPad('rub',()=>{ f.done=true; afterField(); });
   } else openPad('sig',()=>{ f.done=true; afterField(); });
 }
-function afterField(){ renderFields(); renderBar(); const nx=S.fields.find(f=>!f.done); if(nx) setTimeout(()=>goNext(true),250); else { setStep(2); toast('Todos os campos preenchidos. Confirme e conclua a assinatura.'); } }
+function afterField(){ renderFields(); renderBar(); const nx=S.fields.find(f=>!f.done); if(nx) setTimeout(()=>goNext(true),250); else if(pedeBanco()&&!S.banco){ setStep(3); setTimeout(bancoFlow,450); } else { setStep(pedeBanco()?3:2); toast('Todos os campos preenchidos. Confirme e conclua a assinatura.'); } }
 function goNext(soft){ const nx=S.fields.find(f=>!f.done); if(!nx) return; const el=$(`.fld[data-i="${S.fields.indexOf(nx)}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:soft?'center':'center'}); }
 
 function renderBar(){
@@ -339,13 +350,54 @@ function renderBar(){
   const pct=tot?ok/tot:0, C=2*Math.PI*17;
   $('#bar').hidden=false;
   $('#barIn').innerHTML=`<div class="prog"><div class="ring"><svg viewBox="0 0 42 42"><circle cx="21" cy="21" r="17" fill="none" stroke="var(--line-2)" stroke-width="4"/><circle cx="21" cy="21" r="17" fill="none" stroke="${all?'var(--ok)':'var(--accent-2)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}" style="transition:stroke-dashoffset .5s"/></svg><b>${ok}/${tot}</b></div>
-      <div class="prog-t"><b>${all?'Tudo preenchido':`${tot-ok} campo${tot-ok===1?'':'s'} por preencher`}</b><span>${all?'Falta confirmar e concluir':'Rubricas e assinatura'}</span></div></div>
-    ${all?`<label class="accept"><input type="checkbox" id="acc" ${S.accepted?'checked':''}><span>Li o contrato e aceito assiná-lo eletronicamente como <b>${esc(S.papelNome)}</b>.</span></label>
+      <div class="prog-t"><b>${all?'Tudo preenchido':`${tot-ok} campo${tot-ok===1?'':'s'} por preencher`}</b><span>${all?(pedeBanco()&&!S.banco?'Falta indicar o IBAN':'Falta confirmar e concluir'):'Rubricas e assinatura'}</span></div></div>
+    ${all&&pedeBanco()&&!S.banco?`<button class="btn pri" id="bkBtn">${ico('pen')}Indicar o IBAN</button>`:all?`${S.banco?`<button type="button" class="bk-ok" id="bkBtn">IBAN a terminar em ${esc(S.banco.iban.slice(-4))} · Alterar</button>`:''}<label class="accept"><input type="checkbox" id="acc" ${S.accepted?'checked':''}><span>Li o contrato e aceito assiná-lo eletronicamente como <b>${esc(S.papelNome)}</b>.</span></label>
       <button class="btn ok" id="finish" ${S.accepted?'':'disabled'}>${ico('send')}Concluir assinatura</button>`
     :`<button class="btn pri" id="nextBtn">${ico('arrow')}Ir para o campo seguinte</button>`}`;
+  $('#bkBtn')?.addEventListener('click',bancoFlow);
   $('#nextBtn')?.addEventListener('click',()=>goNext());
   $('#acc')?.addEventListener('change',e=>{ S.accepted=e.target.checked; $('#finish').disabled=!S.accepted; });
   $('#finish')?.addEventListener('click',finish);
+}
+
+/* ---------- IBAN (só contratos de trabalho) ---------- */
+const BANCOS={'0007':'Novo Banco','0010':'BPI','0018':'Santander','0023':'ActivoBank','0033':'Millennium bcp','0035':'Caixa Geral de Depósitos','0036':'Banco Montepio','0045':'Crédito Agrícola','0193':'Banco CTT','0269':'Bankinter'};
+function verIban(v){
+  const s=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!s) return {erro:'Escreva o IBAN.'};
+  if(/^[A-Z]/.test(s)&&!'PT50'.startsWith(s.slice(0,4))) return {erro:'Só são aceites contas portuguesas. O IBAN tem de começar por PT50.',ja:true};
+  if(/[A-Z]/.test(s.slice(2))) return {erro:'Depois de PT50 só pode haver números.',ja:true};
+  if(s.length<25) return {erro:`Faltam ${25-s.length} números.`};
+  if(s.length>25) return {erro:'Tem números a mais. São 25 caracteres, a contar com PT50.',ja:true};
+  let r=0; for(const c of s.slice(4)+'252950') r=(r*10+ +c)%97;
+  return r===1?{ok:s,banco:BANCOS[s.slice(4,8)]||''}:{erro:'Este IBAN não está certo. Confirme os números.',ja:true};
+}
+function bancoFlow(){
+  if($('#mdl')) return;
+  const P=S.data.pedirBanco.campos||[], B=S.bancoRasc||{iban:'PT50 ',titular:S.data.assinante.nome,extra:{}};
+  const campo=q=>`<div><label for="x_${q.k}">${esc(q.rot)}</label>${q.op?`<select id="x_${q.k}"><option value="">Escolher</option>${q.op.map(o=>`<option ${B.extra[q.k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select>`:`<input id="x_${q.k}" ${q.tipo==='data'?'inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10"':'placeholder="Ex.: Lisboa, Portugal" maxlength="100"'} value="${esc(B.extra[q.k]||'')}">`}<small class="e" id="e_${q.k}"></small></div>`;
+  document.body.insertAdjacentHTML('beforeend',`<div class="mdl" id="mdl"><div class="mdl-box" role="dialog" aria-modal="true" aria-labelledby="bkT"><h3 id="bkT">Onde quer receber o salário?</h3><p class="sub">Indique uma conta portuguesa em seu nome. Estes dados servem apenas para o processamento do salário.</p>
+    <div class="bk"><div><label for="bkI">IBAN português</label><input id="bkI" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="34" value="${esc(B.iban)}"><small id="bkM"></small></div>
+    <div><label for="bkT2">Titular da conta</label><input id="bkT2" autocomplete="name" maxlength="120" value="${esc(B.titular)}"><small class="e" id="bkTe"></small></div>${P.map(campo).join('')}</div>
+    <div class="row"><button class="btn ghost" id="bkNo">Voltar</button><button class="btn pri" id="bkOk">${ico('check')}Confirmar dados</button></div></div></div>`);
+  const I=$('#bkI'), M=$('#bkM');
+  const guarda=()=>{ S.bancoRasc={iban:I.value,titular:$('#bkT2').value,extra:Object.fromEntries(P.map(q=>[q.k,$('#x_'+q.k).value]))}; };
+  const ver=(forcar)=>{ const r=verIban(I.value); M.className=r.ok?'g':'e'; M.textContent=r.ok?('IBAN válido'+(r.banco?' · '+r.banco:'')):(forcar||r.ja?r.erro:''); I.className=r.ok?'good':(forcar||r.ja?'bad':''); return r; };
+  I.addEventListener('input',()=>{ const fim=I.selectionStart===I.value.length; let v=I.value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(/^\d{21}$/.test(v)) v='PT50'+v; if(/^PT50PT50/.test(v)) v=v.slice(4);
+    if(fim) I.value=v.replace(/(.{4})(?=.)/g,'$1 '); ver(); });
+  $$('#mdl input[placeholder="dd/mm/aaaa"]').forEach(x=>x.addEventListener('input',()=>{ const n=x.value.replace(/\D/g,'').slice(0,8); x.value=[n.slice(0,2),n.slice(2,4),n.slice(4)].filter(Boolean).join('/'); }));
+  $$('#mdl [id^=x_],#bkT2').forEach(x=>x.addEventListener('input',()=>{ const m=x.parentNode.querySelector('small'); if(m) m.textContent=''; }));
+  ver(); I.focus(); I.setSelectionRange(I.value.length,I.value.length);
+  const close=()=>{ guarda(); $('#mdl')?.remove(); renderBar(); };
+  $('#bkNo').addEventListener('click',close);
+  $('#bkOk').addEventListener('click',()=>{ const r=ver(true); let mau=r.ok?null:I;
+    const t=$('#bkT2').value.replace(/\s+/g,' ').trim(); $('#bkTe').textContent=t.length<3?'Escreva o nome do titular da conta.':''; if(t.length<3) mau=mau||$('#bkT2');
+    const ex={}; P.forEach(q=>{ const el=$('#x_'+q.k), v=el.value.replace(/\s+/g,' ').trim(); let e=''; if(!v) e='Preencha este campo.';
+      else if(q.tipo==='data'){ const m=v.match(/^(\d\d)\/(\d\d)\/(\d{4})$/), d=m&&new Date(+m[3],m[2]-1,+m[1]); if(!d||d.getDate()!==+m[1]||d.getMonth()!==m[2]-1||+m[3]<1930||d>new Date()) e='Data inválida. Use dia/mês/ano.'; }
+      $('#e_'+q.k).textContent=e; if(e) mau=mau||el; ex[q.k]=v; });
+    if(mau){ mau.focus(); mau.scrollIntoView({block:'center'}); return; }
+    S.banco={iban:r.ok,titular:t,extra:ex}; close(); toast('Dados confirmados. Falta aceitar e concluir a assinatura.'); });
 }
 
 /* ---------- bloco de desenho ---------- */
@@ -487,7 +539,7 @@ async function buildPdf(){
     y-=10;
     // dados técnicos
     sec('Dados técnicos',y); y-=13;
-    const tk=[['Impressão digital (SHA-256) do original',c.hashOriginal||'n/d',true],['Dispositivo da empresa',uaShort(ae.dispositivo)],['Dispositivo do colaborador',uaShort(navigator.userAgent)],['Método','Link pessoal e intransmissível, enviado por e-mail de logistics@deliveryexpress.pt, válido 7 dias. Rubricas e assinatura desenhadas no ecrã.']];
+    const tk=[['Impressão digital (SHA-256) do original',c.hashOriginal||'n/d',true],['Dispositivo da empresa',uaShort(ae.dispositivo)],['Dispositivo do colaborador',uaShort(navigator.userAgent)],['Método','Link pessoal e intransmissível, enviado por e-mail de logistics@deliveryexpress.pt. Rubricas e assinatura desenhadas no ecrã.']];
     tk.forEach(([k,v,mono])=>{ tx(k,M,y,{s:7,f:FB,c:gray}); const ls=wrap(v,mono?FM:F,mono?6.8:7.4,CW-170); ls.forEach((l,j)=>pg.drawText(l,{x:M+170,y:y-j*9.5,size:mono?6.8:7.4,font:mono?FM:F,color:ink})); y-=Math.max(1,ls.length)*9.5+2.5; });
     y-=6;
     pg.drawLine({start:{x:M,y:y+4},end:{x:W-M,y:y+4},thickness:.5,color:line}); y-=8;
@@ -504,16 +556,17 @@ function toB64(u8){ let s=''; const ch=0x8000; for(let i=0;i<u8.length;i+=ch) s+
 
 async function finish(){
   if(!S.accepted||S.fields.some(f=>!f.done)) return;
+  if(pedeBanco()&&!S.banco) return bancoFlow();
   const d=S.data, emp=d.papel==='empresa';
   document.body.insertAdjacentHTML('beforeend',`<div class="over" id="over"><div><div class="ld"><span class="ld-logo" role="img" aria-label="Delivery Express"></span><div class="ld-bar"></div></div><h2 style="font-size:20px;margin-top:14px">A selar o contrato…</h2><p>Não feche esta página.</p></div></div>`);
   let out;
   try{ out=await buildPdf(); }
   catch(e){ $('#over')?.remove(); toast('Não foi possível preparar o documento: '+(e.message||e),6000); return; }
   try{
-    const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify({a:'assinar',t:S.t,aceite:true,pdf:toB64(out),ua:navigator.userAgent,sig:emp?S.sig.url:undefined}),redirect:'follow'});
+    const r=await fetch(ENDPOINT,{method:'POST',body:JSON.stringify({a:'assinar',t:S.t,aceite:true,pdf:toB64(out),ua:navigator.userAgent,sig:emp?S.sig.url:undefined,banco:S.banco||undefined}),redirect:'follow'});
     const txt=await r.text(); let j; try{ j=JSON.parse(txt); }catch(e){ throw new Error('Resposta inesperada do servidor.'); }
     if(!j.ok) throw new Error(j.erro||'Erro ao gravar a assinatura.');
-    $('#over')?.remove(); setStep(4);
+    $('#over')?.remove(); setStep(9);
     const url=URL.createObjectURL(new Blob([out],{type:'application/pdf'}));
     const nomeF=`Contrato ${d.contrato.colaborador}${emp?' (assinado pela empresa)':' (assinado)'}.pdf`;
     stateScreen('good',emp?'Contrato assinado':'Contrato assinado com sucesso',
