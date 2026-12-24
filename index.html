@@ -454,6 +454,15 @@ input[type=date].inp{padding-right:14px}
 }
 @media (max-width:380px){ .top .meter{display:none} }
 @media (max-width:560px){ .trust2{flex-direction:column;align-items:center;gap:10px} .trust2>span{white-space:nowrap} }
+/* browsers sem color-mix (Safari até 16.1, Android antigos) */
+@supports not (color:color-mix(in oklab,red,blue)){
+  .inp:hover,.chip span:hover,.rc .rc-b:hover{border-color:var(--accent)}
+  .f.good .inp,.ph.filled{border-color:var(--ok)}
+  .f.bad .chip span,.f.bad .rc-b{border-color:var(--crit)}
+  .rc input:checked+.rc-b{background:var(--accent-soft)}
+  .cfg,.note{border-color:var(--line-2)}
+  .navbar{background:var(--bg)}
+}
 </style>
 </head>
 <body>
@@ -629,14 +638,21 @@ const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzCnXGRjmssu7YuBGhzSS4
     }catch(e){}
   }
   window.deReportar=reportar;
-  addEventListener('error',function(e){ if(e&&e.message) reportar('erro',e.message,(e.error&&e.error.stack)||(e.filename+':'+e.lineno+':'+e.colno)); });
-  addEventListener('unhandledrejection',function(e){ const r=e&&e.reason; reportar('promessa',(r&&r.message)||r,r&&r.stack); });
+  /* só conta erros do código desta página; scripts do browser ou de extensões ("Script error.", linha 1) são ignorados */
+  function nosso(detalhe){
+    const base=location.origin+location.pathname, t=String(detalhe||''); let i=-1;
+    while((i=t.indexOf(base,i+1))>=0){ const m=/^[^\s)]*?:(\d+):\d+/.exec(t.slice(i+base.length)); if(m&&+m[1]>1) return true; }
+    return false;
+  }
+  addEventListener('error',function(e){ if(!e||!e.message) return; const d=(e.error&&e.error.stack)||'', f=e.filename+':'+e.lineno+':'+e.colno;
+    if(nosso(d||f)||(e.error instanceof SyntaxError&&nosso(f))) reportar('erro',e.message,d||f); });
+  addEventListener('unhandledrejection',function(e){ const r=e&&e.reason; if(r&&nosso(r.stack)) reportar('promessa',r.message||r,r.stack); });
 
   /* se o formulário não arrancar, limpa o que estiver guardado e tenta de novo; à terceira mostra uma mensagem */
   function vigiar(){
     if(window.deArrancou) { try{ sessionStorage.removeItem('de_adm_recuperar'); }catch(e){} return; }
     let n=0; try{ n=+sessionStorage.getItem('de_adm_recuperar')||0; }catch(e){}
-    reportar('arranque','O formulário não arrancou (tentativa '+(n+1)+')','');
+    if(n>=2) reportar('arranque','O formulário não arrancou (tentativa '+(n+1)+')','');
     if(n<2){
       try{
         sessionStorage.setItem('de_adm_recuperar',String(n+1));
@@ -659,7 +675,9 @@ const ENDPOINT = 'https://script.google.com/macros/s/AKfycbzCnXGRjmssu7YuBGhzSS4
 })();
 </script>
 <script>
-{
+/* Tem de ser uma função e não um bloco { }: no Safari 15 e 16 (iPhones e Macs mais antigos) as funções
+   declaradas dentro de um bloco não veem as constantes do bloco e o formulário não abria. */
+(function(){
 
 const DEMO = !/^https:\/\/script\.google\.com\//.test(ENDPOINT);
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -1006,7 +1024,7 @@ async function submit(){
         catch(err){
           const m=String(err&&err.message||err), temporario=m==='rede'||m==='tempo'||m==='ocupado'||m.startsWith('Resposta inesperada');
           if(!temporario||t>=PAUSAS.length) throw err;
-          window.deReportar?.('envio-repetido','Tentativa '+(t+1)+' falhou: '+m,'');
+          try{ console.warn('[DE] tentativa '+(t+1)+' falhou: '+m); }catch(e){}
           window.deRetry=true; set(.1); await espera(PAUSAS[t]); window.deRetry=false;
         }
       }
@@ -1056,7 +1074,7 @@ $('#cfgWarn').hidden=!DEMO; $('#saved').style.opacity=.55;
 LIVE.forEach(k=>{ if(val(k)) mark(k,false); });
 applyLang();
 window.deArrancou=true;
-}
+})();
 </script>
 </body>
 </html>
